@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 
 const initialProducts = [
   { id: 1, name: "Chocolate Delight", price: 99, emoji: "🍫", description: "Rich chocolate ice cream" },
@@ -20,6 +20,14 @@ export default function App() {
   const [address, setAddress] = useState("");
   const [orders, setOrders] = useState(() => JSON.parse(localStorage.getItem("scoopOrders") || "[]"));
   const [products, setProducts] = useState(() => JSON.parse(localStorage.getItem("scoopProducts") || "null") || initialProducts);
+  const [bulkQty, setBulkQty] = useState(50);
+  const [selectedFlavours, setSelectedFlavours] = useState(["Chocolate Delight", "Vanilla Dream"]);
+  const [eventType, setEventType] = useState("Birthday Party");
+  const [eventDate, setEventDate] = useState("");
+  const [deliveryTime, setDeliveryTime] = useState("12:00");
+  const [eventAddress, setEventAddress] = useState("");
+  const [eventPhone, setEventPhone] = useState("");
+  const [eventBookings, setEventBookings] = useState(() => JSON.parse(localStorage.getItem("scoopBookings") || "[]"));
 
   function register(e) {
     e.preventDefault();
@@ -113,6 +121,8 @@ export default function App() {
         <nav>
           <button onClick={() => setPage("home")}>Home</button>
           <button onClick={() => setPage("products")}>Products</button>
+          <button onClick={() => setPage("party")}>Party Orders</button>
+          <button onClick={() => setPage("flavours")}>Flavor Builder</button>
           <button onClick={() => setPage("login")}>Admin</button>
           <button onClick={() => setPage("cart")}>Cart ({cart.length})</button>
           {user ? (
@@ -314,6 +324,42 @@ export default function App() {
           <button className="secondary" onClick={() => setPage("home")}>Back to Website</button>
         </section>
       )}
+      {page === "party" && (
+        <section className="content-section">
+          <p className="eyebrow">CELEBRATIONS MADE SWEETER</p>
+          <h1>Plan Your Ice Cream Party 🎉</h1>
+          <p>Choose your event, quantity and delivery details. Your estimated total updates automatically.</p>
+          <div className="feature-panel">
+            <div className="feature-grid">
+              <label>Event type<select value={eventType} onChange={e => setEventType(e.target.value)}><option>Birthday Party</option><option>Wedding</option><option>Anniversary</option><option>Corporate Event</option><option>College Festival</option><option>Other Celebration</option></select></label>
+              <label>Number of servings<input type="number" min="10" max="2000" value={bulkQty} onChange={e => setBulkQty(Math.max(10, Number(e.target.value) || 10))}/></label>
+              <label>Event date<input type="date" min={new Date().toISOString().slice(0,10)} value={eventDate} onChange={e => setEventDate(e.target.value)} required/></label>
+              <label>Delivery time<input type="time" value={deliveryTime} onChange={e => setDeliveryTime(e.target.value)}/></label>
+              <label>Delivery address<input value={eventAddress} onChange={e => setEventAddress(e.target.value)} placeholder="Event venue address"/></label>
+              <label>Contact number<input value={eventPhone} onChange={e => setEventPhone(e.target.value)} placeholder="10-digit mobile number" maxLength="10"/></label>
+            </div>
+            <h2>Choose flavours</h2>
+            <div className="flavour-options">{products.map(p => <label key={p.id}><input type="checkbox" checked={selectedFlavours.includes(p.name)} onChange={e => setSelectedFlavours(old => e.target.checked ? [...old,p.name] : old.filter(x => x !== p.name))}/>{p.emoji} {p.name}</label>)}</div>
+            <div className="estimate"><span>Estimated price (₹{Math.round(selectedFlavours.reduce((sum,n)=>sum+(products.find(p=>p.name===n)?.price||0),0)/Math.max(selectedFlavours.length,1))} average × {bulkQty} servings)</span><strong>₹{Math.round(selectedFlavours.reduce((sum,n)=>sum+(products.find(p=>p.name===n)?.price||0),0)/Math.max(selectedFlavours.length,1)*bulkQty)}</strong></div>
+            <button className="primary" disabled={!eventDate || !eventAddress.trim() || !/^[0-9]{10}$/.test(eventPhone) || selectedFlavours.length===0} onClick={() => { const booking={id:"EV"+Date.now(),eventType,quantity:bulkQty,flavours:selectedFlavours,date:eventDate,time:deliveryTime,address:eventAddress,phone:eventPhone,total:Math.round(selectedFlavours.reduce((sum,n)=>sum+(products.find(p=>p.name===n)?.price||0),0)/selectedFlavours.length*bulkQty),createdAt:new Date().toLocaleString()}; const next=[booking,...eventBookings];setEventBookings(next);localStorage.setItem("scoopBookings",JSON.stringify(next));localStorage.setItem("scoopLatestInvoice",JSON.stringify(booking));setPage("invoice");}}>Book Party & Generate Invoice</button>
+            <p className="hint">Demo booking: details are saved in this browser. No online payment or real delivery dispatch is performed.</p>
+          </div>
+        </section>
+      )}
+
+      {page === "flavours" && (
+        <section className="content-section">
+          <p className="eyebrow">MAKE YOUR OWN MIX</p><h1>Build Your Flavour Box 🍨</h1>
+          <p>Select the flavours you want for your celebration.</p>
+          <div className="products-grid">{products.map(p=><label className={`product-card flavour-card ${selectedFlavours.includes(p.name)?"chosen":""}`} key={p.id}><input type="checkbox" checked={selectedFlavours.includes(p.name)} onChange={e=>setSelectedFlavours(old=>e.target.checked?[...old,p.name]:old.filter(x=>x!==p.name))}/><div className="product-emoji">{p.emoji}</div><h3>{p.name}</h3><p>₹{p.price} per serving</p></label>)}</div>
+          <div className="feature-panel"><h2>Your custom selection</h2><p>{selectedFlavours.length ? selectedFlavours.join(" • ") : "No flavours selected yet"}</p><label>Servings <input type="number" min="1" max="2000" value={bulkQty} onChange={e=>setBulkQty(Math.max(1,Number(e.target.value)||1))}/></label><h2>Estimated total: ₹{Math.round(selectedFlavours.reduce((sum,n)=>sum+(products.find(p=>p.name===n)?.price||0),0)/Math.max(selectedFlavours.length,1)*bulkQty)}</h2><button className="primary" disabled={!selectedFlavours.length} onClick={()=>setPage("party")}>Continue to Party Booking →</button></div>
+        </section>
+      )}
+
+      {page === "invoice" && (() => { const invoice=JSON.parse(localStorage.getItem("scoopLatestInvoice")||"null"); return <section className="content-section"><div className="invoice-card"><p className="eyebrow">SCOOP CELEBRATE</p><h1>Booking Invoice</h1>{invoice ? <><p><b>Invoice / Booking ID:</b> {invoice.id}</p><p><b>Event:</b> {invoice.eventType}</p><p><b>Event date:</b> {invoice.date} at {invoice.time}</p><p><b>Flavours:</b> {invoice.flavours.join(", ")}</p><p><b>Servings:</b> {invoice.quantity}</p><p><b>Delivery:</b> {invoice.address}</p><p><b>Contact:</b> {invoice.phone}</p><h2>Total estimate: ₹{invoice.total}</h2><button className="primary" onClick={()=>window.print()}>Print / Save Invoice</button></> : <p>No invoice available yet. Please create a party booking first.</p>}</div></section> })()}
+
+      {page === "bookings" && <section className="content-section"><h1>Party Bookings</h1>{eventBookings.length ? eventBookings.map(b=><article className="order-card" key={b.id}><h3>{b.eventType} · {b.id}</h3><p>{b.date} at {b.time} · {b.quantity} servings</p><p>Flavours: {b.flavours.join(", ")}</p><p>Total estimate: ₹{b.total}</p></article>) : <p>No party bookings yet.</p>}</section>}
+
       <footer>
         <h2>🍦 Scoop Celebrate</h2>
         <p>Made for moments big and small.</p>
